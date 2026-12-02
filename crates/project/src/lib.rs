@@ -10,6 +10,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 pub mod caption;
+pub mod cleanup;
 pub mod effect;
 pub mod essential;
 pub mod find;
@@ -32,6 +33,7 @@ use filmcraft_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 
 pub use caption::{Caption, CaptionAlign, CaptionAnchor, CaptionFormat, CaptionStyle, CaptionTrack, plain_text};
+pub use cleanup::{CleanupCategory, CleanupStatus, CleanupSuggestion};
 pub use effect::{EffectDef, EffectInstance, EffectKind, ParamDef, ParamKind, effect_defs, find_effect};
 pub use essential::{AudioType, EssentialSound};
 pub use find::{FindOp, FindQuery, FindRow, SearchBin};
@@ -373,6 +375,7 @@ impl Project {
             multicam: None,
             merged: None,
             split: SplitMarks::default(),
+            cleanup: Vec::new(),
         };
         for i in 0..v {
             let id = TrackId(self.alloc_id());
