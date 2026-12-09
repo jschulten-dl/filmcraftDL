@@ -3649,5 +3649,5 @@
 	Downloading speech model… {p} %	Sprachmodell wird geladen … {p} %
 	Download {name} ({mb} MB)	{name} herunterladen ({mb} MB)
 	Import Google Meet transcript…	Google-Meet-Transkript importieren …
-	In Google Docs: File ▸ Download ▸ Plain text (.txt)	In Google Docs: Datei ▸ Herunterladen ▸ Nur-Text (.txt)
+	The transcript doc from Google Drive: .docx, .txt or .md	Das Transkript-Dokument aus Google Drive: .docx, .txt oder .md
 	Import Meet Transcript	Meet-Transkript importieren

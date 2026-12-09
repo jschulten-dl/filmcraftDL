@@ -1,7 +1,7 @@
 //! Google Meet transcripts: read the transcript document Meet writes for a recorded meeting, and
 //! place its words on the recording's timeline.
 //!
-//! A Meet transcript (a Google Doc, exported as plain text or Markdown) has a short header (title
+//! A Meet transcript (a Google Doc, downloaded as Word — see [`crate::docx`] — plain text or Markdown) has a short header (title
 //! with date, participants), a "Transcript" / "Transkript" heading, then one line per turn,
 //! `Name: what was said`, with a timestamp line (`00:05:00`) about every five minutes of the
 //! meeting and a closing line holding the meeting's length (`Meeting ended after 03:11:01`).
@@ -154,7 +154,7 @@ pub fn parse(text: &str) -> Result<MeetTranscript, String> {
         last = b.start;
     }
     if out.blocks.is_empty() {
-        return Err("no `Name: text` lines found; is this a Google Meet transcript (exported as .txt or .md)?".into());
+        return Err("no `Name: text` lines found; is this a Google Meet transcript?".into());
     }
     if out.word_count() > MAX_WORDS {
         return Err(format!("the transcript has more than {MAX_WORDS} words"));

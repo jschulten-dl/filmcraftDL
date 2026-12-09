@@ -35,7 +35,7 @@ review step (pauses, technical trouble, waiting), see [cleanup.md](cleanup.md).
 | `transcript.removePauses` | Ripple-delete pauses longer than `minSeconds`, keeping `keepSeconds` of air on both sides. |
 | `transcript.createCaptions` | Lay the words out as captions on a new caption track (`maxChars`, `lines`, `minSeconds`, `maxSeconds`, `gapFrames`). |
 | `transcript.models` / `transcript.downloadModel` | List the speech models (size, licence, installed) / download one (`background: true`: as a job, returning its id; the empty Transcript tab offers this as a button). |
-| `transcript.importMeet` | Import a Google Meet transcript (plain-text or Markdown export of the Google Doc) with speaker names, its words placed on the voiced audio of each timestamp block; see [cleanup.md](cleanup.md#google-meet-transcripts). |
+| `transcript.importMeet` | Import a Google Meet transcript (the Google Doc as `.docx`, plain text or Markdown) with speaker names, its words placed on the voiced audio of each timestamp block; see [cleanup.md](cleanup.md#google-meet-transcripts). |
 
 ## Speech recognition
 

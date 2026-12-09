@@ -204,7 +204,7 @@ fn import_meet_transcript_places_words_in_the_recording() {
     s.execute("edit.undo", json!({})).unwrap();
     assert!(!s.project.transcripts.contains_key(&item));
 
-    // from a file; a .docx is refused with a hint
+    // from a file; a damaged .docx is an error
     let dir = std::env::temp_dir().join(format!("fc-meet-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let txt = dir.join("meet.txt");
@@ -214,7 +214,7 @@ fn import_meet_transcript_places_words_in_the_recording() {
     let docx = dir.join("meet.docx");
     std::fs::write(&docx, b"PK\x03\x04rest").unwrap();
     let e = s.execute("transcript.importMeet", json!({"item": item.0, "path": docx.to_string_lossy()})).unwrap_err().to_string();
-    assert!(e.contains("Plain text"), "{e}");
+    assert!(e.contains("meet.docx") && e.contains("ZIP"), "{e}");
     let _ = std::fs::remove_dir_all(&dir);
 
     // hostile parameters are errors

@@ -720,7 +720,7 @@ fn transcript_empty(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, actio
     ui.painter().text(
         second.center_bottom() + vec2(0.0, 16.0),
         Align2::CENTER_CENTER,
-        tl!("In Google Docs: File ▸ Download ▸ Plain text (.txt)"),
+        tl!("The transcript doc from Google Drive: .docx, .txt or .md"),
         Tokens::ui(11.0),
         t.text_faint,
     );

@@ -28,8 +28,8 @@ until `next` is null. Each chunk has `from`/`to` (word indices), `at` (h:mm:ss),
 
 If it fails with "no transcript", the recording needs one first. Ask the user which way:
 
-- **Google Meet transcript** (quick): the user exports the meeting's transcript doc with Google
-  Docs ▸ File ▸ Download ▸ Plain text (.txt) and either clicks Text ▸ Transcript ▸ Import Google
+- **Google Meet transcript** (quick): the user downloads the meeting's transcript doc from Google
+  Drive (`.docx` is fine, as are `.txt` and `.md`) and either clicks Text ▸ Transcript ▸ Import Google
   Meet transcript…, or gives you the file path; then run `transcript.importMeet` with
   `{"path": "<file>"}`. If you can read the doc through a Google Drive/Docs connector, you can
   also pass its plain text as `{"text": "..."}`. Report the `warnings` of the result (a length

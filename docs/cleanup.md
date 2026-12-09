@@ -11,9 +11,10 @@ Nothing is cut without your decision: every range is a *suggestion* until you ac
 ## Workflow
 
 1. Import the recording, make a sequence from it, and give it a transcript, in one of two ways:
-   - **Google Meet transcript** (fast, no speech model): in Google Docs open the meeting's
-     transcript and choose File ▸ Download ▸ Plain text (.txt) (or Markdown, .md). In FilmCraft,
-     Text ▸ Transcript (or Cleanup) ▸ **Import Google Meet transcript…** and pick the file. See
+   - **Google Meet transcript** (fast, no speech model): download the meeting's transcript doc
+     from Google Drive (it arrives as Word, `.docx`; plain text `.txt` and Markdown `.md` work
+     too). In FilmCraft, Text ▸ Transcript (or Cleanup) ▸ **Import Google Meet transcript…** and
+     pick the file. See
      [Google Meet transcripts](#google-meet-transcripts).
    - **Transcribe** (word-accurate): Text ▸ Transcript ▸ Transcribe. Speech recognition needs a
      build with the `whisper` feature: `cargo run --release -p filmcraft --features whisper`.
@@ -68,8 +69,8 @@ If you imported the Google Meet transcript, the speakers already carry the parti
 
 Google Meet writes a transcript into a Google Doc: the participants, then `Name: text` turns with
 a timestamp heading (`00:05:00`) roughly every five minutes, and a closing line
-(`Besprechung beendet nach 03:11:01`). `transcript.importMeet` reads the doc exported as plain
-text or Markdown (`.docx` is refused with a hint) and turns it into a word transcript of the
+(`Besprechung beendet nach 03:11:01`). `transcript.importMeet` reads the doc as Word (`.docx`, the
+format Google Drive downloads it in), plain text or Markdown and turns it into a word transcript of the
 clip's media:
 
 - Each turn keeps its speaker's name.
@@ -88,7 +89,7 @@ Params: `path` or `text`, `item` (else the targeted clip's media), `offsetSecond
 
 | Command | What it does |
 |---|---|
-| `transcript.importMeet` | Import a Google Meet transcript (`.txt` / `.md` export) as the clip's transcript, see above. |
+| `transcript.importMeet` | Import a Google Meet transcript (`.docx`, `.txt` or `.md`) as the clip's transcript, see above. |
 | `transcript.downloadModel` | Download the speech model; `background: true` returns a `job` id at once (progress in `jobs.list`, stop with `jobs.cancel`). |
 | `cleanup.findPauses` | Propose silences in the transcript (before the first word, between words, after the last) of at least `minSeconds` (20) with `keepSeconds` (0.5) of air left on each side, split where the picture changes. The picture is sampled every `stepSeconds` (1) at 1/8 size; a sample counts as a change when more than `motionArea` (0.002, about one cell of a 32×18 grid) of the grid cells changed their mean brightness by more than `motionLevel` (6 of 255). `motion: false` uses the sound alone. Replaces the pending automatic pauses; decided ones stay. |
 | `cleanup.transcript` | The sequence transcript as numbered chunks (`from`/`to` word indices, `at` time, `speaker`, `text`), paged with `offset`/`limit`; `next` is the following page's offset. For agents. |

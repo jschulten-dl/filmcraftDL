@@ -63,7 +63,7 @@ impl FilmcraftApp {
                     app.session.execute("graphics.newFromFile", json!({"path": path})).map_err(|e| e.to_string())
                 })
             }
-            "transcript.importMeet" => self.pick(FileDialog::open_files(&["txt", "md"]), |app, paths| {
+            "transcript.importMeet" => self.pick(FileDialog::open_files(&["docx", "txt", "md"]), |app, paths| {
                 let Some(path) = paths.into_iter().next() else { return Ok(Value::Null) };
                 app.session.execute("transcript.importMeet", json!({"path": path})).map_err(|e| e.to_string())
             }),

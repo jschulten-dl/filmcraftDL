@@ -506,7 +506,7 @@ fn speech_map(s: &Session, item: ItemId) -> Option<filmcraft_speech::meet::Speec
     Some(filmcraft_speech::meet::SpeechMap::from_db(&db, Tick(TICKS_PER_SECOND / 10), 6))
 }
 
-/// Import a Google Meet transcript (the Google Doc exported as .txt or .md, or its text) for a
+/// Import a Google Meet transcript (the Google Doc downloaded as .docx, .txt or .md, or its text) for a
 /// media item. Its timestamps are minutes apart, so the words are placed on the recording's speech
 /// (see `filmcraft_speech::meet`); `offsetSeconds` is where the meeting's 0:00 is in the recording.
 fn import_meet(s: &mut Session, p: &Value) -> Result<Value> {
@@ -519,12 +519,13 @@ fn import_meet(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(bad(CMD, format!("{path}: larger than {} MB", filmcraft_speech::meet::MAX_TEXT / (1024 * 1024))));
             }
             let bytes = std::fs::read(path).map_err(|e| bad(CMD, format!("{path}: {e}")))?;
-            if bytes.starts_with(b"PK") {
-                return Err(bad(CMD, "this is a .docx file; in Google Docs use File ▸ Download ▸ Plain text (.txt) or Markdown (.md)"));
+            if filmcraft_speech::docx::is_zip(&bytes) {
+                filmcraft_speech::docx::text(&bytes).map_err(|e| bad(CMD, format!("{path}: {e}")))?
+            } else {
+                String::from_utf8_lossy(&bytes).into_owned()
             }
-            String::from_utf8_lossy(&bytes).into_owned()
         }
-        (None, None) => return Err(bad(CMD, "`path` (a .txt or .md export of the Meet transcript) or `text` is required")),
+        (None, None) => return Err(bad(CMD, "`path` (the Meet transcript as .docx, .txt or .md) or `text` is required")),
     };
     let item = match u64_p(p, "item") {
         Some(i) => media_item(s, ItemId(i)).ok_or_else(|| bad(CMD, "no such media item"))?,
