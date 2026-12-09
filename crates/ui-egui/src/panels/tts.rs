@@ -84,7 +84,7 @@ fn natural_installed() -> bool {
 }
 
 /// State of job `id`: `None` while running, else its result.
-fn job_outcome(app: &FilmcraftApp, id: u64) -> Option<Result<(), String>> {
+pub(crate) fn job_outcome(app: &FilmcraftApp, id: u64) -> Option<Result<(), String>> {
     use std::sync::atomic::Ordering;
     let Some(j) = app.session.jobs.iter().find(|j| j.id == id) else { return Some(Err("the job disappeared".into())) };
     if !j.progress.finished.load(Ordering::Relaxed) {

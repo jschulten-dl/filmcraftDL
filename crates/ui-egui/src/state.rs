@@ -429,6 +429,10 @@ pub struct KeyframeRef {
     pub time: filmcraft_time::Tick,
 }
 
+fn cleanup_min_seconds() -> f64 {
+    20.0
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UiState {
     #[serde(default)]
@@ -507,6 +511,15 @@ pub struct UiState {
     /// Text panel ▸ Transcript: search text.
     #[serde(default)]
     pub transcript_search: String,
+    /// Text panel ▸ Transcript: the running speech-model download (`transcript.downloadModel` job).
+    #[serde(default, skip)]
+    pub speech_download_job: Option<u64>,
+    /// Text panel ▸ Cleanup: the selected suggestion (its id in the sequence's cleanup list).
+    #[serde(default)]
+    pub cleanup_selected: Option<u64>,
+    /// Text panel ▸ Cleanup: shortest pause Find Pauses proposes (seconds).
+    #[serde(default = "cleanup_min_seconds")]
+    pub cleanup_min_seconds: f64,
     /// Preferences ▸ Playback: play the rendered range when a preview render finishes.
     #[serde(default = "yes")]
     pub play_after_render: bool,
@@ -1006,6 +1019,9 @@ impl Default for UiState {
             caption_search: String::new(),
             transcript_sel: None,
             transcript_search: String::new(),
+            speech_download_job: None,
+            cleanup_selected: None,
+            cleanup_min_seconds: cleanup_min_seconds(),
             play_after_render: true,
             mixer_fx_open: false,
             mixer_hidden: Vec::new(),

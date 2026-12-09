@@ -34,6 +34,19 @@ pub fn models_dir() -> Option<std::path::PathBuf> {
     crate::autosave::default_data_dir().map(|d| d.join("models"))
 }
 
+/// The speech model Transcribe uses (Settings ▸ Media Analysis & Transcription ▸ Speech model): its
+/// id, display name, download size in bytes and whether it is downloaded. `None` for an unknown id.
+pub fn selected_model(s: &Session) -> Option<(&'static str, &'static str, u64, bool)> {
+    let m = filmcraft_speech::models::find(&s.prefs.media_analysis.whisper_model)?;
+    let installed = models_dir().is_some_and(|d| filmcraft_speech::models::installed(&d, m));
+    Some((m.id, m.name, m.size(), installed))
+}
+
+/// Whether this build can download speech models (feature `speech-download`).
+pub fn downloads_available() -> bool {
+    cfg!(feature = "speech-download")
+}
+
 /// Whether this build can transcribe with Whisper (feature `whisper`).
 pub fn speech_available() -> bool {
     filmcraft_speech::available()
@@ -416,21 +429,147 @@ fn models(_: &mut Session, _: &Value) -> Result<Value> {
 }
 
 /// Download a catalogue model into `<data dir>/models` (feature `speech-download`). Hosts show
-/// the size, source and licence (`transcript.models`) and ask before running this.
-fn download_model(_: &mut Session, p: &Value) -> Result<Value> {
+/// the size, source and licence (`transcript.models`) and ask before running this. With
+/// `background: true` the download runs as a job (`{"job": id}`; progress in `session.jobs`) so
+/// a window stays responsive; otherwise it returns when the model is installed.
+fn download_model(s: &mut Session, p: &Value) -> Result<Value> {
     let id = str_p(p, "model").unwrap_or(filmcraft_speech::models::DEFAULT_MODEL);
     let m = filmcraft_speech::models::find(id).ok_or_else(|| speech_err(SpeechError::UnknownModel(id.into())))?;
     let dir = models_dir().ok_or_else(|| EngineError::Other("no data directory for speech models".into()))?;
+    let background = bool_p(p, "background").unwrap_or(false);
     #[cfg(feature = "speech-download")]
     {
+        if background {
+            if filmcraft_speech::models::installed(&dir, m) {
+                return Ok(json!({"model": m.id, "job": null, "installed": true}));
+            }
+            let job = crate::narration::new_job(s, format!("Downloading {}", m.name));
+            job.progress.total.store(m.size(), std::sync::atomic::Ordering::Relaxed);
+            let (prog, res) = (job.progress.clone(), job.result.clone());
+            let name = m.name;
+            let jid = crate::narration::spawn(s, job, false, "filmcraft-speech-download", move || {
+                use std::sync::atomic::Ordering;
+                let t0 = web_time::Instant::now();
+                let mut progress = |done: u64, total: u64, file: &str| {
+                    prog.done.store(done, Ordering::Relaxed);
+                    prog.total.store(total, Ordering::Relaxed);
+                    *prog.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = format!("Downloading {file}");
+                    !prog.cancel.load(Ordering::Relaxed)
+                };
+                let r = filmcraft_speech::models::download(&dir, m, &mut progress).map(|()| format!("{name} installed")).map_err(|e| e.to_string());
+                crate::narration::finish(&prog, &res, r, t0);
+            })?;
+            return Ok(json!({"model": m.id, "job": jid, "installed": false}));
+        }
         filmcraft_speech::models::download(&dir, m, &mut |_, _, _| true).map_err(speech_err)?;
-        Ok(json!({"model": m.id, "dir": filmcraft_speech::models::model_dir(&dir, m).to_string_lossy()}))
+        Ok(json!({"model": m.id, "dir": filmcraft_speech::models::model_dir(&dir, m).to_string_lossy(), "installed": true}))
     }
     #[cfg(not(feature = "speech-download"))]
     {
-        let _ = (m, dir);
+        let _ = (m, dir, background, s);
         Err(EngineError::Other("model downloads are not available in this build (built without the `speech-download` feature)".into()))
     }
+}
+
+/// Where the media item's audio has speech, in 100 ms frames (`None`: no audio). Reads the audio
+/// a minute at a time, so hours of recording need little memory.
+fn speech_map(s: &Session, item: ItemId) -> Option<filmcraft_speech::meet::SpeechMap> {
+    const FRAME_SAMPLES: usize = (filmcraft_speech::SAMPLE_RATE / 10) as usize;
+    const CHUNK_FRAMES: usize = 600;
+    const MAX_FRAMES: usize = 10 * 3600 * 48; // 48 hours
+    let dur = match &s.project.item(item)?.kind {
+        ItemKind::Media(m) => m.duration(),
+        _ => return None,
+    };
+    let src = s.source(item)?;
+    if !src.info().has_audio() {
+        return None;
+    }
+    let sr = filmcraft_speech::SAMPLE_RATE;
+    let total = (dur.to_units_floor(sr as i64).max(0) as usize).min(MAX_FRAMES.saturating_mul(FRAME_SAMPLES));
+    let mut db = Vec::with_capacity(total / FRAME_SAMPLES + 1);
+    let mut at = 0usize;
+    while at < total {
+        let len = (CHUNK_FRAMES * FRAME_SAMPLES).min(total - at);
+        let buf = src.audio(at as i64, len, sr).ok()?;
+        let mono = filmcraft_speech::downmix(&buf.channels);
+        for c in mono.chunks(FRAME_SAMPLES) {
+            let e = c.iter().map(|v| v * v).sum::<f32>() / c.len().max(1) as f32;
+            db.push(10.0 * (e + 1e-12).log10());
+        }
+        if mono.is_empty() {
+            break;
+        }
+        at += len;
+    }
+    // 100 ms frames; gaps up to 0.6 s between voiced frames are breaks inside a sentence
+    Some(filmcraft_speech::meet::SpeechMap::from_db(&db, Tick(TICKS_PER_SECOND / 10), 6))
+}
+
+/// Import a Google Meet transcript (the Google Doc downloaded as .docx, .txt or .md, or its text) for a
+/// media item. Its timestamps are minutes apart, so the words are placed on the recording's speech
+/// (see `filmcraft_speech::meet`); `offsetSeconds` is where the meeting's 0:00 is in the recording.
+fn import_meet(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "transcript.importMeet";
+    let text = match (str_p(p, "text"), str_p(p, "path")) {
+        (Some(t), _) => t.to_string(),
+        (None, Some(path)) => {
+            let meta = std::fs::metadata(path).map_err(|e| bad(CMD, format!("{path}: {e}")))?;
+            if meta.len() > filmcraft_speech::meet::MAX_TEXT as u64 {
+                return Err(bad(CMD, format!("{path}: larger than {} MB", filmcraft_speech::meet::MAX_TEXT / (1024 * 1024))));
+            }
+            let bytes = std::fs::read(path).map_err(|e| bad(CMD, format!("{path}: {e}")))?;
+            if filmcraft_speech::docx::is_zip(&bytes) {
+                filmcraft_speech::docx::text(&bytes).map_err(|e| bad(CMD, format!("{path}: {e}")))?
+            } else {
+                String::from_utf8_lossy(&bytes).into_owned()
+            }
+        }
+        (None, None) => return Err(bad(CMD, "`path` (the Meet transcript as .docx, .txt or .md) or `text` is required")),
+    };
+    let item = match u64_p(p, "item") {
+        Some(i) => media_item(s, ItemId(i)).ok_or_else(|| bad(CMD, "no such media item"))?,
+        None => targets(s, p)
+            .into_iter()
+            .next()
+            .ok_or_else(|| bad(CMD, "no clip to attach the transcript to (pass `item`, select a clip, or open a sequence with audio)"))?,
+    };
+    let duration = match &s.project.item(item).map(|i| &i.kind) {
+        Some(ItemKind::Media(m)) => m.duration(),
+        _ => return Err(bad(CMD, "the item is not a media clip")),
+    };
+    let offset = match p.get("offsetSeconds").and_then(Value::as_f64) {
+        Some(o) if o.is_finite() && o.abs() <= 48.0 * 3600.0 => Tick::from_seconds_f64(o),
+        Some(_) => return Err(bad(CMD, "`offsetSeconds` must be within ±48 hours")),
+        None => Tick::ZERO,
+    };
+    let language = str_p(p, "language").filter(|l| !l.is_empty() && l.len() <= 16).unwrap_or("de").to_string();
+    let meet = filmcraft_speech::meet::parse(&text).map_err(|e| bad(CMD, e))?;
+    let map = if bool_p(p, "align").unwrap_or(true) { speech_map(s, item) } else { None };
+    let tr = filmcraft_speech::meet::place(&meet, map.as_ref(), offset, duration, &language);
+    tr.check().map_err(EngineError::Other)?;
+    let words = tr.words.len();
+    if words == 0 {
+        return Err(bad(CMD, "no words landed inside the recording (check `offsetSeconds`)"));
+    }
+    let speakers: Vec<String> = tr.speakers.iter().map(|k| k.name.clone()).collect();
+    let mut warnings = Vec::new();
+    if let Some(end) = meet.end {
+        let diff = (end - duration).seconds();
+        if diff.abs() > 120.0 {
+            warnings.push(format!(
+                "the meeting lasted {:.0} min but the recording is {:.0} min long; if the words are off, set offsetSeconds",
+                end.seconds() / 60.0,
+                duration.seconds() / 60.0
+            ));
+        }
+    }
+    s.edit("Import Meet Transcript", move |pr, _| {
+        pr.transcripts.insert(item, Arc::new(tr));
+        Ok(())
+    })?;
+    Ok(json!({"item": item.0, "words": words, "speakers": speakers, "blocks": meet.blocks.len(), "aligned": map.is_some(),
+        "meetingSeconds": meet.end.map(|e| e.seconds()), "recordingSeconds": duration.seconds(), "warnings": warnings}))
 }
 
 pub fn commands() -> Vec<CommandSpec> {
@@ -457,7 +596,16 @@ pub fn commands() -> Vec<CommandSpec> {
         spec("transcript.inspect", "Inspect Transcript", &[], r#"{"paragraphGapSeconds":f?}"#, always, inspect, false),
         spec("transcript.search", "Search Transcript", &[], r#"{"query":str}"#, always, search, false),
         spec("transcript.models", "List Speech Models", &[], "{}", always, models, false),
-        spec("transcript.downloadModel", "Download Speech Model", &[], r#"{"model":"whisper-base"?}"#, can_download, download_model, true),
+        spec("transcript.downloadModel", "Download Speech Model", &[], r#"{"model":"whisper-base"?,"background":bool?}"#, can_download, download_model, true),
+        spec(
+            "transcript.importMeet",
+            "Import Google Meet Transcript…",
+            &["Sequence", "Transcript"],
+            r#"{"path":str?,"text":str?,"item":id?,"offsetSeconds":f?,"language":"de"?,"align":bool?}"#,
+            has_seq,
+            import_meet,
+            true,
+        ),
         spec("transcript.select", "Mark Selected Text", &[], r#"{"from":word,"to":word?}"#, has_transcript, select, true),
         spec("transcript.extract", "Extract Selected Text", &[], r#"{"from":word,"to":word?}"#, has_transcript, |s, p| extract_or_lift(s, p, true), true),
         spec("transcript.lift", "Lift Selected Text", &[], r#"{"from":word,"to":word?}"#, has_transcript, |s, p| extract_or_lift(s, p, false), true),

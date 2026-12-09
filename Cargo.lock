@@ -2418,6 +2418,7 @@ version = "0.14.0"
 dependencies = [
  "candle-core",
  "candle-nn",
+ "filmcraft-media",
  "filmcraft-project",
  "filmcraft-time",
  "rayon",

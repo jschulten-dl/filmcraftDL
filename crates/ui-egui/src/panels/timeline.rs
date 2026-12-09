@@ -405,6 +405,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     // ---- top block: timecode + toggles, ruler
     draw_top(app, ui, rect, seq, &layout, &t, seq_id);
 
+    // ---- cleanup suggestions (Text ▸ Cleanup)
+    super::timeline_cleanup::paint(app, ui, seq, &layout);
+
     // ---- playhead
     let ph = app.session.playhead();
     let px = layout.x_of(ph);
@@ -459,6 +462,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     if cap_n > 0 {
         super::timeline_captions::interact(app, ui, seq, caption_area, &layout);
     }
+    super::timeline_cleanup::interact(app, ui, seq, &layout);
     let _ = TICKS_PER_SECOND;
 }
 

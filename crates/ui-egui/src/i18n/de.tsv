@@ -3620,3 +3620,34 @@
 	The control server is disabled: FILMCRAFT_CONTROL_TOKEN must contain 64 random hex characters (see docs/control-protocol.md)	Der Kontrollserver ist deaktiviert: FILMCRAFT_CONTROL_TOKEN muss 64 zufällige Hexzeichen enthalten (siehe docs/control-protocol.md)
 
 # Control server: the bind-failure notice (port collisions; #3318 may show it too).
+
+# Text ▸ Cleanup: review ranges proposed for removal (pauses, technical trouble, waiting).
+	Cleanup	Aufräumen
+	Open a sequence to clean it up	Öffnen Sie eine Sequenz, um sie aufzuräumen
+	Find pauses	Pausen finden
+	Shortest silence Find pauses proposes	Kürzeste Stille, die „Pausen finden“ vorschlägt
+	Accept all	Alle annehmen
+	Cut {n} accepted	{n} angenommene schneiden
+	Accept the {n} open suggestions of this kind	Die {n} offenen Vorschläge dieser Art annehmen
+	Nothing left to decide	Nichts mehr zu entscheiden
+	{n} suggestions · {p} proposed · {a} accepted · sequence {d}	{n} Vorschläge · {p} vorgeschlagen · {a} angenommen · Sequenz {d}
+	No suggestions yet	Noch keine Vorschläge
+	Find pauses, or ask Claude to mark technical trouble and waiting.	Finden Sie Pausen oder lassen Sie Claude Technikprobleme und Wartezeiten markieren.
+	Transcribe first	Zuerst transkribieren
+	Cleanup works from the transcript: transcribe in the Transcript tab, or import the Meet transcript.	Das Aufräumen arbeitet mit dem Transkript: Transkribieren Sie im Tab „Transkript“ oder importieren Sie das Meet-Transkript.
+	Cut this range	Diesen Bereich schneiden
+	Keep this range	Diesen Bereich behalten
+	Click to go there; ✔ cuts it, ✖ keeps it	Klicken, um hinzuspringen; ✔ schneidet, ✖ behält
+	Pause	Pause
+	Technical / setup	Technik / Einrichtung
+	Waiting / idle	Warten / Leerlauf
+	Other	Sonstiges
+	Speech model installed: you can transcribe now	Sprachmodell installiert: Sie können jetzt transkribieren
+	Download of the speech model failed: {e}	Download des Sprachmodells fehlgeschlagen: {e}
+	This build has no speech-to-text; import a Google Meet transcript instead.	Dieser Build hat keine Spracherkennung; importieren Sie stattdessen ein Google-Meet-Transkript.
+	Speech-to-text needs a speech model, downloaded once.	Die Spracherkennung braucht ein Sprachmodell, das einmalig heruntergeladen wird.
+	Downloading speech model… {p} %	Sprachmodell wird geladen … {p} %
+	Download {name} ({mb} MB)	{name} herunterladen ({mb} MB)
+	Import Google Meet transcript…	Google-Meet-Transkript importieren …
+	The transcript doc from Google Drive: .docx, .txt or .md	Das Transkript-Dokument aus Google Drive: .docx, .txt oder .md
+	Import Meet Transcript	Meet-Transkript importieren
