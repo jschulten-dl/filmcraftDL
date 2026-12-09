@@ -553,24 +553,9 @@ fn transcript(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let mut actions: Vec<(String, Value)> = Vec::new();
     let content = app.transcript_cache.content(&app.session);
     let words = &content.words;
+    poll_speech_download(app);
     if words.is_empty() {
-        let c = rect.center();
-        icons::paint(ui.painter(), Rect::from_center_size(c - vec2(0.0, 70.0), vec2(40.0, 40.0)), Icon::Captions, t.text_dim);
-        ui.painter().text(c - vec2(0.0, 30.0), Align2::CENTER_CENTER, tl!("Transcribe sequence"), Tokens::semibold(16.0), t.text);
-        let note = if filmcraft_speech_available(app) {
-            tl!("Speech-to-text turns the dialogue into editable text.")
-        } else {
-            tl!("This build has no speech-to-text; import a transcript with transcript.set.")
-        };
-        ui.painter().text(c - vec2(0.0, 8.0), Align2::CENTER_CENTER, note, Tokens::ui(12.0), t.text_dim);
-        let r = Rect::from_center_size(c + vec2(0.0, 26.0), vec2(200.0, 26.0));
-        let resp = ui.interact(r, egui::Id::unique("text.transcript.generate"), Sense::click());
-        ui.painter().rect_filled(r, 13.0, if resp.hovered() { t.accent_hover } else { t.accent });
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, tl!("Transcribe"), Tokens::semibold(12.0), Color32::WHITE);
-        app.auto.add("text.transcript.generate", r, "Transcribe");
-        if resp.clicked() {
-            actions.push(("transcript.generate".into(), json!({})));
-        }
+        transcript_empty(app, ui, rect, &mut actions);
         run(app, ui, actions);
         return;
     }
@@ -651,6 +636,94 @@ fn transcript(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         }
     });
     run(app, ui, actions);
+}
+
+/// When the speech-model download finishes: report it in the status bar.
+fn poll_speech_download(app: &mut FilmcraftApp) {
+    if let Some(j) = app.ui.speech_download_job
+        && let Some(r) = super::tts::job_outcome(app, j)
+    {
+        app.ui.speech_download_job = None;
+        app.ui.status = match r {
+            Ok(()) => tl!("Speech model installed: you can transcribe now").to_string(),
+            Err(e) => tlf!("Download of the speech model failed: {e}", e = e),
+        };
+    }
+}
+
+/// A pill button of the empty Transcript tab (`primary`: accent colour).
+fn empty_button(app: &mut FilmcraftApp, ui: &mut egui::Ui, r: Rect, id: &str, label: &str, primary: bool) -> bool {
+    let t = app.tokens;
+    let resp = ui.interact(r, egui::Id::unique(id), Sense::click());
+    let bg = match (primary, resp.hovered()) {
+        (true, true) => t.accent_hover,
+        (true, false) => t.accent,
+        (false, true) => t.hover,
+        (false, false) => t.field_bg,
+    };
+    ui.painter().rect_filled(r, 13.0, bg);
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, Tokens::semibold(12.0), if primary { Color32::WHITE } else { t.text });
+    app.auto.add(id, r, label);
+    resp.clicked()
+}
+
+/// The Transcript tab without a transcript: Transcribe (or first download the speech model, with
+/// its progress), and Import Google Meet transcript.
+fn transcript_empty(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, actions: &mut Vec<(String, Value)>) {
+    let t = app.tokens;
+    let c = rect.center();
+    icons::paint(ui.painter(), Rect::from_center_size(c - vec2(0.0, 80.0), vec2(40.0, 40.0)), Icon::Captions, t.text_dim);
+    ui.painter().text(c - vec2(0.0, 40.0), Align2::CENTER_CENTER, tl!("Transcribe sequence"), Tokens::semibold(16.0), t.text);
+    let speech = filmcraft_speech_available(app);
+    let model = filmcraft_engine::transcript::selected_model(&app.session);
+    let needs_model = app.session.transcriber.is_none() && speech && model.is_some_and(|m| !m.3);
+    let note = if !speech {
+        tl!("This build has no speech-to-text; import a Google Meet transcript instead.")
+    } else if needs_model {
+        tl!("Speech-to-text needs a speech model, downloaded once.")
+    } else {
+        tl!("Speech-to-text turns the dialogue into editable text.")
+    };
+    ui.painter().text(c - vec2(0.0, 18.0), Align2::CENTER_CENTER, note, Tokens::ui(12.0), t.text_dim);
+    let first = Rect::from_center_size(c + vec2(0.0, 16.0), vec2(280.0, 26.0));
+    let download = app.ui.speech_download_job.and_then(|id| app.session.jobs.iter().find(|j| j.id == id)).map(|j| j.progress.clone());
+    if let Some(prog) = download {
+        // progress bar and Cancel
+        let f = prog.fraction().clamp(0.0, 1.0);
+        let bar = Rect::from_min_size(first.min, vec2(first.width() - 80.0, first.height()));
+        ui.painter().rect_filled(bar, 13.0, t.field_bg);
+        ui.painter().rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * f, bar.height())), 13.0, t.accent);
+        let label = tlf!("Downloading speech model… {p} %", p = (f * 100.0).round() as u32);
+        ui.painter().text(bar.center(), Align2::CENTER_CENTER, &label, Tokens::semibold(12.0), t.text);
+        app.auto.add("text.transcript.downloadProgress", bar, &label);
+        let cancel = Rect::from_min_max(pos2(bar.max.x + 6.0, first.min.y), first.max);
+        if empty_button(app, ui, cancel, "text.transcript.cancelDownload", tl!("Cancel"), false) {
+            prog.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+    } else if needs_model && filmcraft_engine::transcript::downloads_available() {
+        let (id, name, size, _) = model.unwrap_or(("whisper-base", "Whisper", 0, false));
+        let label = tlf!("Download {name} ({mb} MB)", name = name, mb = size / 1_000_000);
+        if empty_button(app, ui, first, "text.transcript.downloadModel", &label, true) {
+            match app.session.execute("transcript.downloadModel", json!({"model": id, "background": true})) {
+                Ok(r) => app.ui.speech_download_job = r["job"].as_u64(),
+                Err(e) => app.ui.status = e.to_string(),
+            }
+        }
+    } else if speech && empty_button(app, ui, first, "text.transcript.generate", tl!("Transcribe"), true) {
+        actions.push(("transcript.generate".into(), json!({})));
+    }
+    let second = first.translate(vec2(0.0, 34.0));
+    if empty_button(app, ui, second, "text.transcript.importMeet", tl!("Import Google Meet transcript…"), !speech) {
+        actions.push(("transcript.importMeet".into(), json!({})));
+    }
+    ui.painter().text(
+        second.center_bottom() + vec2(0.0, 16.0),
+        Align2::CENTER_CENTER,
+        tl!("In Google Docs: File ▸ Download ▸ Plain text (.txt)"),
+        Tokens::ui(11.0),
+        t.text_faint,
+    );
 }
 
 fn filmcraft_speech_available(app: &FilmcraftApp) -> bool {

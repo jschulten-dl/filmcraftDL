@@ -511,6 +511,9 @@ pub struct UiState {
     /// Text panel ▸ Transcript: search text.
     #[serde(default)]
     pub transcript_search: String,
+    /// Text panel ▸ Transcript: the running speech-model download (`transcript.downloadModel` job).
+    #[serde(default, skip)]
+    pub speech_download_job: Option<u64>,
     /// Text panel ▸ Cleanup: the selected suggestion (its id in the sequence's cleanup list).
     #[serde(default)]
     pub cleanup_selected: Option<u64>,
@@ -1016,6 +1019,7 @@ impl Default for UiState {
             caption_search: String::new(),
             transcript_sel: None,
             transcript_search: String::new(),
+            speech_download_job: None,
             cleanup_selected: None,
             cleanup_min_seconds: cleanup_min_seconds(),
             play_after_render: true,

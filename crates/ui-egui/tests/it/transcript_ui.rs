@@ -125,7 +125,16 @@ fn transcript_tab_selects_and_extracts_words() {
     d.frames(2);
     d.ok("ui.click", json!({"id": "text.tab.Transcript"}));
     d.frames(3);
-    assert_eq!(d.ids("text.transcript.generate"), vec!["text.transcript.generate".to_string()], "empty state offers Transcribe");
+    if filmcraft_engine::transcript::speech_available() {
+        assert_eq!(
+            d.ids("text.transcript.generate").len() + d.ids("text.transcript.downloadModel").len(),
+            1,
+            "empty state offers Transcribe or the model download"
+        );
+    } else {
+        assert!(d.ids("text.transcript.generate").is_empty(), "no Transcribe without speech-to-text");
+    }
+    assert_eq!(d.ids("text.transcript.importMeet"), vec!["text.transcript.importMeet".to_string()], "empty state offers the Meet import");
 
     // bring a transcript for the first A1 clip's media (as an agent without a speech model would)
     let mut probe = Session::default();

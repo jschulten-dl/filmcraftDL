@@ -26,13 +26,22 @@ Use the `filmcraft` MCP server (bridge to the running desktop app). Run the comm
 Run `cleanup.transcript` with `{"offset": 0, "limit": 150}` and keep requesting the page at `next`
 until `next` is null. Each chunk has `from`/`to` (word indices), `at` (h:mm:ss), `speaker`, `text`.
 
-If it fails with "no transcript", ask the user to transcribe first (Text ▸ Transcript ▸
-Transcribe, language German), or offer to run `transcript.generate` with
-`{"language": "de"}` (this takes a while for hours of audio).
+If it fails with "no transcript", the recording needs one first. Ask the user which way:
 
-If the user points you to a Google Meet transcript (a Google Doc), read it as well for the
-participants' names and context. Never take times from it: its timestamps are minutes apart. Use
-the word indices of `cleanup.transcript`.
+- **Google Meet transcript** (quick): the user exports the meeting's transcript doc with Google
+  Docs ▸ File ▸ Download ▸ Plain text (.txt) and either clicks Text ▸ Transcript ▸ Import Google
+  Meet transcript…, or gives you the file path; then run `transcript.importMeet` with
+  `{"path": "<file>"}`. If you can read the doc through a Google Drive/Docs connector, you can
+  also pass its plain text as `{"text": "..."}`. Report the `warnings` of the result (a length
+  mismatch means the recording started at a different time: ask for `offsetSeconds`).
+- **Transcribe**: Text ▸ Transcript ▸ Transcribe (language German), or offer to run
+  `transcript.generate` with `{"language": "de"}` (this takes a while for hours of audio). If the
+  speech model is missing, the tab offers a download button, or run `transcript.downloadModel`
+  with `{"background": true}`.
+
+Imported Meet words have approximate times (placed on the voiced audio of each five-minute
+block). Mark ranges by word indices as usual and keep a little margin; the editor checks the
+edges in the Cleanup tab.
 
 ## 3. Decide what is irrelevant
 

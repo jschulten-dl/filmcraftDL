@@ -10,10 +10,17 @@ Nothing is cut without your decision: every range is a *suggestion* until you ac
 
 ## Workflow
 
-1. Import the recording, make a sequence from it, and transcribe it (Text ▸ Transcript ▸
-   Transcribe; set the language to German in Settings ▸ Media Analysis & Transcription if
-   auto-detection guesses wrong). Speech recognition needs a build with the `whisper` feature:
-   `cargo run --release -p filmcraft --features whisper`.
+1. Import the recording, make a sequence from it, and give it a transcript, in one of two ways:
+   - **Google Meet transcript** (fast, no speech model): in Google Docs open the meeting's
+     transcript and choose File ▸ Download ▸ Plain text (.txt) (or Markdown, .md). In FilmCraft,
+     Text ▸ Transcript (or Cleanup) ▸ **Import Google Meet transcript…** and pick the file. See
+     [Google Meet transcripts](#google-meet-transcripts).
+   - **Transcribe** (word-accurate): Text ▸ Transcript ▸ Transcribe. Speech recognition needs a
+     build with the `whisper` feature: `cargo run --release -p filmcraft --features whisper`.
+     The first time, the tab shows **Download Whisper … (n MB)** instead: one click downloads
+     the speech model in the background (with progress and Cancel); then Transcribe appears.
+     Set the language to German in Settings ▸ Media Analysis & Transcription if
+     auto-detection guesses wrong.
 2. Text ▸ **Cleanup** ▸ **Find pauses**: proposes every silence of at least the shown length
    (20 s by default) in which the **screen does not change either**. A silent stretch in which
    someone types, scrolls or demonstrates something is kept.
@@ -55,15 +62,34 @@ with `cleanup.transcript`, decides which passages are setup trouble or waiting, 
 `cleanup.suggest`. It never accepts or cuts anything itself; the decisions stay with you in the
 Cleanup tab.
 
-If the meeting has a Google Meet transcript (a Google Doc with the participants' names), Claude can
-read it too, through the Google Drive connector, to know who is speaking. The cuts still use the
-word times of FilmCraft's own transcript, because the Meet transcript only has a timestamp every
-few minutes.
+If you imported the Google Meet transcript, the speakers already carry the participants' names.
+
+## Google Meet transcripts
+
+Google Meet writes a transcript into a Google Doc: the participants, then `Name: text` turns with
+a timestamp heading (`00:05:00`) roughly every five minutes, and a closing line
+(`Besprechung beendet nach 03:11:01`). `transcript.importMeet` reads the doc exported as plain
+text or Markdown (`.docx` is refused with a hint) and turns it into a word transcript of the
+clip's media:
+
+- Each turn keeps its speaker's name.
+- Inside each timestamp block the words are placed on the stretches of the recording where
+  someone speaks (the audio is measured in 100 ms frames), in proportion to their length. So the
+  silences of the recording stay free of words, which is what **Find pauses** needs. The word
+  times are approximate (seconds, not frames); for frame-accurate word cuts transcribe instead.
+- If the recording started later or earlier than the meeting, set `offsetSeconds` (the meeting
+  time of the recording's first frame, negative when the recording started first). The result
+  warns when the meeting's length and the recording's length differ by more than two minutes.
+
+Params: `path` or `text`, `item` (else the targeted clip's media), `offsetSeconds`, `language`
+(default `de`), `align` (default true; false spreads each block evenly). One undo step.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
+| `transcript.importMeet` | Import a Google Meet transcript (`.txt` / `.md` export) as the clip's transcript, see above. |
+| `transcript.downloadModel` | Download the speech model; `background: true` returns a `job` id at once (progress in `jobs.list`, stop with `jobs.cancel`). |
 | `cleanup.findPauses` | Propose silences in the transcript (before the first word, between words, after the last) of at least `minSeconds` (20) with `keepSeconds` (0.5) of air left on each side, split where the picture changes. The picture is sampled every `stepSeconds` (1) at 1/8 size; a sample counts as a change when more than `motionArea` (0.002, about one cell of a 32×18 grid) of the grid cells changed their mean brightness by more than `motionLevel` (6 of 255). `motion: false` uses the sound alone. Replaces the pending automatic pauses; decided ones stay. |
 | `cleanup.transcript` | The sequence transcript as numbered chunks (`from`/`to` word indices, `at` time, `speaker`, `text`), paged with `offset`/`limit`; `next` is the following page's offset. For agents. |
 | `cleanup.suggest` | Add suggestions: each with `from`/`to` (word indices), `start`/`end` (ticks) or `startSeconds`/`endSeconds`, plus `category` (`technical`, `waiting`, `pause`, `other`), `reason` and optionally `excerpt` (else the words in the range). `replace: true` first drops the pending agent suggestions. Invalid entries are reported in `errors`, the rest are added. |

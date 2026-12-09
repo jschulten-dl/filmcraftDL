@@ -179,3 +179,53 @@ fn generate_without_a_transcriber() {
     let r = s.execute("transcript.generate", json!({})).unwrap();
     assert!(r["items"].as_array().unwrap().len() >= 2, "{r}");
 }
+
+#[test]
+fn import_meet_transcript_places_words_in_the_recording() {
+    let (mut s, item, _) = session();
+    let text = "# **Teilnehmer**\n\nAnna, Ben\n\n# **Transkript**\n\nAnna: Hallo zusammen.\n\nBen: Hört ihr mich?\n\n### 00:00:03\n\nAnna: Weiter geht es.\n\n### Besprechung beendet nach 00:00:04 👋\n";
+    let r = s.execute("transcript.importMeet", json!({"item": item.0, "text": text})).unwrap();
+    assert_eq!(r["words"], 8, "{r}");
+    assert_eq!(r["speakers"], json!(["Anna", "Ben"]));
+    assert_eq!(r["blocks"], 2);
+    let t = &s.project.transcripts[&item];
+    assert_eq!(t.source, "google-meet");
+    assert_eq!(t.language, "de");
+    t.check().unwrap();
+    let dur = match &s.project.item(item).unwrap().kind {
+        filmcraft_project::ItemKind::Media(m) => m.duration(),
+        _ => unreachable!(),
+    };
+    assert!(t.words.iter().all(|w| w.end <= dur), "words stay inside the recording");
+    assert!(t.words[5].start >= Tick::from_seconds_f64(3.0), "the second block starts at its timestamp");
+    // the sequence transcript shows the words inside the clip's range of the recording
+    let seen = words(&mut s);
+    assert!(!seen.is_empty() && seen.len() <= 8, "{seen:?}");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(!s.project.transcripts.contains_key(&item));
+
+    // from a file; a .docx is refused with a hint
+    let dir = std::env::temp_dir().join(format!("fc-meet-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let txt = dir.join("meet.txt");
+    std::fs::write(&txt, text).unwrap();
+    let r = s.execute("transcript.importMeet", json!({"item": item.0, "path": txt.to_string_lossy(), "align": false})).unwrap();
+    assert_eq!(r["aligned"], false);
+    let docx = dir.join("meet.docx");
+    std::fs::write(&docx, b"PK\x03\x04rest").unwrap();
+    let e = s.execute("transcript.importMeet", json!({"item": item.0, "path": docx.to_string_lossy()})).unwrap_err().to_string();
+    assert!(e.contains("Plain text"), "{e}");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // hostile parameters are errors
+    for p in [
+        json!({}),
+        json!({"text": "no speakers here"}),
+        json!({"text": text, "item": 999_999}),
+        json!({"text": text, "offsetSeconds": 1e30}),
+        json!({"text": text, "offsetSeconds": 3600.0}),
+        json!({"path": "/nonexistent/meet.txt"}),
+    ] {
+        assert!(s.execute("transcript.importMeet", p.clone()).is_err(), "{p}");
+    }
+}

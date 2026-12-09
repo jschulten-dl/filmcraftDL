@@ -126,3 +126,22 @@ fn cleanup_tab_reviews_and_cuts_suggestions() {
     assert_eq!(left, ["Hallo", "Weiter."]);
     d.snapshot("applied");
 }
+
+#[test]
+fn a_google_meet_transcript_imports_and_feeds_the_cleanup_tab() {
+    let mut d = Driver::demo();
+    d.ok("ui.set", json!({"workspace": "Captions and Graphics"}));
+    d.frames(2);
+    d.ok("ui.click", json!({"id": "text.tab.Cleanup"}));
+    d.frames(3);
+    assert_eq!(d.ids("text.cleanup.importMeet"), vec!["text.cleanup.importMeet".to_string()], "without a transcript the tab offers the Meet import");
+
+    let text = "Session – Transkript\nTeilnehmer\nAnna, Ben\nTranskript\n### 00:00:00\nAnna: Hallo zusammen, ich kann meinen Bildschirm nicht teilen.\nBen: Warte kurz, ich schaue.\n### Besprechung beendet nach 00:00:05 👋\n";
+    let r = d.ok("engine.execute", json!({"command": "transcript.importMeet", "params": {"text": text, "align": false}}));
+    assert!(r["words"].as_u64().unwrap() > 0, "{r}");
+    assert_eq!(r["speakers"].as_array().map(Vec::len), Some(2), "{r}");
+    d.frames(3);
+    assert!(d.ids("text.cleanup.importMeet").is_empty(), "with a transcript the import button goes away");
+    let t = d.ok("engine.execute", json!({"command": "cleanup.transcript", "params": {}}));
+    assert!(t["words"].as_u64().unwrap() > 0, "{t}");
+}

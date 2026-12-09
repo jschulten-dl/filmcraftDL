@@ -155,10 +155,17 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         let (head, note) = if has_words {
             (tl!("No suggestions yet"), tl!("Find pauses, or ask Claude to mark technical trouble and waiting."))
         } else {
-            (tl!("Transcribe first"), tl!("Cleanup works from the transcript: open the Transcript tab and transcribe."))
+            (tl!("Transcribe first"), tl!("Cleanup works from the transcript: transcribe in the Transcript tab, or import the Meet transcript."))
         };
         ui.painter().text(c - vec2(0.0, 10.0), Align2::CENTER_CENTER, head, Tokens::semibold(14.0), t.text);
         ui.painter().text(c + vec2(0.0, 12.0), Align2::CENTER_CENTER, note, Tokens::ui(11.5), t.text_dim);
+        if !has_words {
+            let label = tl!("Import Google Meet transcript…");
+            let w = pill_width(ui, label);
+            if pill(app, ui, Rect::from_center_size(c + vec2(0.0, 42.0), vec2(w, 24.0)), "text.cleanup.importMeet", label, true, true) {
+                actions.push(("transcript.importMeet".into(), json!({})));
+            }
+        }
         run(app, ui, actions);
         return;
     }

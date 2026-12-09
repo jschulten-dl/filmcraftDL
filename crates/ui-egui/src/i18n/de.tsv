@@ -3634,7 +3634,7 @@
 	No suggestions yet	Noch keine Vorschläge
 	Find pauses, or ask Claude to mark technical trouble and waiting.	Finden Sie Pausen oder lassen Sie Claude Technikprobleme und Wartezeiten markieren.
 	Transcribe first	Zuerst transkribieren
-	Cleanup works from the transcript: open the Transcript tab and transcribe.	Das Aufräumen arbeitet mit dem Transkript: Öffnen Sie den Tab „Transkript“ und transkribieren Sie.
+	Cleanup works from the transcript: transcribe in the Transcript tab, or import the Meet transcript.	Das Aufräumen arbeitet mit dem Transkript: Transkribieren Sie im Tab „Transkript“ oder importieren Sie das Meet-Transkript.
 	Cut this range	Diesen Bereich schneiden
 	Keep this range	Diesen Bereich behalten
 	Click to go there; ✔ cuts it, ✖ keeps it	Klicken, um hinzuspringen; ✔ schneidet, ✖ behält
@@ -3642,3 +3642,12 @@
 	Technical / setup	Technik / Einrichtung
 	Waiting / idle	Warten / Leerlauf
 	Other	Sonstiges
+	Speech model installed: you can transcribe now	Sprachmodell installiert: Sie können jetzt transkribieren
+	Download of the speech model failed: {e}	Download des Sprachmodells fehlgeschlagen: {e}
+	This build has no speech-to-text; import a Google Meet transcript instead.	Dieser Build hat keine Spracherkennung; importieren Sie stattdessen ein Google-Meet-Transkript.
+	Speech-to-text needs a speech model, downloaded once.	Die Spracherkennung braucht ein Sprachmodell, das einmalig heruntergeladen wird.
+	Downloading speech model… {p} %	Sprachmodell wird geladen … {p} %
+	Download {name} ({mb} MB)	{name} herunterladen ({mb} MB)
+	Import Google Meet transcript…	Google-Meet-Transkript importieren …
+	In Google Docs: File ▸ Download ▸ Plain text (.txt)	In Google Docs: Datei ▸ Herunterladen ▸ Nur-Text (.txt)
+	Import Meet Transcript	Meet-Transkript importieren
